@@ -30,18 +30,73 @@ def registry_path() -> Path:
 
 
 def list_instances() -> list[dict[str, Any]]:
+    """Merge registry + per-instance files (registry can lag behind)."""
+    by_id: dict[str, dict[str, Any]] = {}
+
+    def _add(it: Any) -> None:
+        if not isinstance(it, dict) or "port" not in it:
+            return
+        iid = str(it.get("instance_id") or it.get("port"))
+        by_id[iid] = it
+
     path = registry_path()
-    if not path.is_file():
-        primary = discovery_path()
-        if primary.is_file():
-            return [json.loads(primary.read_text())]
-        return []
-    data = json.loads(path.read_text())
-    if isinstance(data, dict):
-        items = data.get("instances") or []
-    else:
-        items = data
-    return list(items) if isinstance(items, list) else []
+    if path.is_file():
+        data = json.loads(path.read_text())
+        items = data.get("instances") if isinstance(data, dict) else data
+        if isinstance(items, list):
+            for it in items:
+                _add(it)
+
+    inst_dir = control_dir() / "instances"
+    if inst_dir.is_dir():
+        for f in sorted(inst_dir.glob("*.json")):
+            try:
+                _add(json.loads(f.read_text()))
+            except (OSError, json.JSONDecodeError):
+                continue
+
+    if not by_id and discovery_path().is_file():
+        _add(json.loads(discovery_path().read_text()))
+
+    return list(by_id.values())
+
+
+def pick_live_instance(
+    instances: list[dict[str, Any]] | None = None,
+    *,
+    instance_id: str | None = None,
+) -> dict[str, Any] | None:
+    """Prefer a reachable instance with an active project / notes."""
+    items = list(instances if instances is not None else list_instances())
+    if instance_id:
+        for it in items:
+            if str(it.get("instance_id")) == instance_id:
+                return it
+        return None
+
+    scored: list[tuple[int, dict[str, Any]]] = []
+    for it in items:
+        host = str(it.get("host", "127.0.0.1"))
+        try:
+            port = int(it["port"])
+            resp = rpc("ping", host=host, port=port, timeout=2.0)
+        except (OSError, SystemExit, KeyError, TypeError, ValueError, json.JSONDecodeError):
+            continue
+        if not resp.get("ok"):
+            continue
+        r = resp.get("result") or {}
+        score = 0
+        if r.get("hasProject"):
+            score += 100
+        if r.get("hasEditor"):
+            score += 10
+        score += int(r.get("note_count") or 0)
+        scored.append((score, it))
+
+    if not scored:
+        return items[-1] if items else None
+    scored.sort(key=lambda x: x[0])
+    return scored[-1][1]
 
 
 def load_endpoint(
@@ -118,9 +173,18 @@ def main() -> None:
         sys.stdout.write("\n")
         return
 
-    host, port, meta = load_endpoint(
-        host=args.host, port=args.port, instance_id=args.instance_id
-    )
+    if args.host and args.port:
+        host, port, meta = args.host, args.port, None
+    else:
+        chosen = pick_live_instance(instance_id=args.instance_id)
+        if chosen is None:
+            raise SystemExit(
+                f"no reachable PitchNet Control instance"
+                + (f" ({args.instance_id})" if args.instance_id else "")
+            )
+        host = str(chosen.get("host", "127.0.0.1"))
+        port = int(chosen["port"])
+        meta = chosen
     params = json.loads(args.params)
     resp = rpc(args.method, params, host=host, port=port)
     if meta:

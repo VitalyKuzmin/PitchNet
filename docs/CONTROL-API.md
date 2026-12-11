@@ -13,12 +13,10 @@ git checkout feature/control-api
 cmake --preset pitchnet-dev
 cmake --build --preset pitchnet-dev
 
-# Install side-by-side (does not overwrite system PitchNet.vst3)
+# Install side-by-side (does not overwrite system PitchNet.vst3).
+# One path only — a second copy in /Library duplicates the browser entry.
 ditto out/build/pitchnet-dev/PitchNetPlugin_artefacts/RelWithDebInfo/VST3/"PitchNet Dev.vst3" \
   ~/Library/Audio/Plug-Ins/VST3/"PitchNet Dev.vst3"
-# optional system copy:
-sudo ditto out/build/pitchnet-dev/PitchNetPlugin_artefacts/RelWithDebInfo/VST3/"PitchNet Dev.vst3" \
-  /Library/Audio/Plug-Ins/VST3/"PitchNet Dev.vst3"
 ```
 
 In Ableton Live → Settings → Plug-Ins → **Rescan**. Load **PitchNet Dev**, open the editor, Capture+analyze (or ARA region with notes).

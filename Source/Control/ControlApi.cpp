@@ -381,7 +381,10 @@ void ControlApi::upsertRegistry (int listenPort) const
     if (file.existsAsFile())
     {
         auto parsed = juce::JSON::parse (file.loadFileAsString());
-        if (auto* arr = parsed.getArray())
+        // File is written as { "instances": [...] }; also accept a bare array.
+        if (auto* arr = parsed.getProperty ("instances", juce::var()).getArray())
+            items = *arr;
+        else if (auto* arr = parsed.getArray())
             items = *arr;
     }
 
