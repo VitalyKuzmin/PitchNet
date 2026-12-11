@@ -1,4 +1,7 @@
 #include "PluginProcessor.h"
+#if PITCHNET_CONTROL_API
+#include "../Control/ControlApi.h"
+#endif
 #include "../Utils/AudioResampler.h"
 #include "../Audio/BreathSibilanceAnalysis.h"
 #include "../Audio/EditorController.h"
@@ -309,6 +312,10 @@ PitchNetAudioProcessor::PitchNetAudioProcessor()
   CAPTURE_DIAG("processor created this=" + CAPTURE_DIAG_ID(this) + " host=" +
                juce::PluginHostType().getHostDescription() + " wrapper=" +
                juce::AudioProcessor::getWrapperTypeDescription(wrapperType));
+#if PITCHNET_CONTROL_API
+  controlApi = std::make_unique<ControlApi>(*this);
+  controlApi->start();
+#endif
 }
 
 // Destructor is defined at the bottom of this file, after ARADocumentController.h
@@ -4158,6 +4165,17 @@ Project *PitchNetAudioProcessor::findAraRegionProject(const juce::String &region
   return it != araRegions.end() ? it->second.project.get() : nullptr;
 }
 
+Project *PitchNetAudioProcessor::getActiveEditableProject() {
+  if (mainComponent != nullptr)
+    if (auto *project = mainComponent->getProject())
+      return project;
+#if JucePlugin_Enable_ARA
+  if (activeRegionKey.isNotEmpty())
+    return findAraRegionProject(activeRegionKey);
+#endif
+  return nullptr;
+}
+
 bool PitchNetAudioProcessor::hydratePolyphonicAraProject(
     const juce::String &regionKey, Project &project,
     const juce::AudioBuffer<float> &sourceBuffer, double sourceSampleRate,
@@ -4526,6 +4544,11 @@ void PitchNetAudioProcessor::didBindToARA() noexcept {
 }
 
 PitchNetAudioProcessor::~PitchNetAudioProcessor() {
+#if PITCHNET_CONTROL_API
+  if (controlApi)
+    controlApi->stop();
+  controlApi.reset();
+#endif
   captureTakeLauncher.cancelPendingUpdate();
   captureTakeLauncher.callback = nullptr;
   CAPTURE_DIAG("processor destroyed this=" + CAPTURE_DIAG_ID(this) +
@@ -4563,6 +4586,11 @@ void PitchNetAudioProcessor::publishPersistentProjectSnapshot(
     const Project &) {}
 
 PitchNetAudioProcessor::~PitchNetAudioProcessor() {
+#if PITCHNET_CONTROL_API
+  if (controlApi)
+    controlApi->stop();
+  controlApi.reset();
+#endif
   captureTakeLauncher.cancelPendingUpdate();
   captureTakeLauncher.callback = nullptr;
   CAPTURE_DIAG("processor destroyed this=" + CAPTURE_DIAG_ID(this) +

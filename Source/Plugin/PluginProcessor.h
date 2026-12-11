@@ -22,6 +22,7 @@ struct PolyphonicTake;
 struct PolyphonicRestore;
 class PitchNetDocumentController;
 class PitchNetAudioModification;
+class ControlApi;
 
 /**
  * PitchNet Audio Processor
@@ -106,6 +107,8 @@ public:
   PitchUndoManager* getTrackUndoManager(const juce::String& key);
   std::function<PitchUndoManager*(const juce::String&)> onAraUndoManagerRequested;
   void bindAraUndoManager(PitchUndoManager* fallback);
+  /** Active editable Project for Control API / diagnostics (message thread). */
+  Project* getActiveEditableProject();
   // Note assignment mode (the editor's, message thread): the clip on the
   // canvas plays as recorded, as in the standalone app. ARA: its source
   // instead of its processed audio (PitchNetDocumentController::
@@ -670,6 +673,10 @@ private:
 
   // Plugin state version for forward/backward compatibility
   static constexpr int PLUGIN_STATE_VERSION = 1;
+
+#if PITCHNET_CONTROL_API
+  std::unique_ptr<ControlApi> controlApi;
+#endif
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PitchNetAudioProcessor)
 };

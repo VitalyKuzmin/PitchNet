@@ -227,6 +227,10 @@ endif()
 # and projects saved with a release build keep resolving to that release build.
 option(PITCHNET_DEV_BUILD "Build with a separate development plugin identity" OFF)
 
+# Localhost JSON-RPC Control API (agent automation). ON for DEV builds so
+# PitchNet Dev can be driven without shipping the socket in release identity.
+option(PITCHNET_CONTROL_API "Enable PitchNet localhost Control API" OFF)
+
 # Diagnostic logging for the ARA model graph and render path. Writes through the
 # existing AppLogger to %APPDATA%/PitchNet/Logs/debug_<session>.log. Model-graph
 # events are low frequency; the render report is one line per region, once. Off
@@ -243,6 +247,7 @@ if(PITCHNET_DEV_BUILD)
     set(PITCHNET_PRODUCT_NAME "PitchNet Dev")
     set(PITCHNET_BUNDLE_ID "com.sessionloops.pitchnet.dev")
     set(PITCHNET_PLUGIN_CODE PTD1)
+    set(PITCHNET_CONTROL_API ON)
     message(STATUS
         "PitchNet: side-by-side DEV build "
         "(product '${PITCHNET_PRODUCT_NAME}', plugin code ${PITCHNET_PLUGIN_CODE}, "
@@ -363,6 +368,11 @@ if(PITCHNET_CAPTURE_DIAGNOSTICS)
     message(STATUS "PitchNet: non-ARA capture diagnostics ENABLED")
 endif()
 
+if(PITCHNET_CONTROL_API)
+    target_compile_definitions(PitchNetPlugin PRIVATE
+        PITCHNET_CONTROL_API=1)
+endif()
+
 # ARA compile definitions
 if(ARA_AVAILABLE)
     target_compile_definitions(PitchNetPlugin PRIVATE
@@ -422,6 +432,13 @@ file(GLOB PLUGIN_SOURCES
     "Source/Plugin/AraTempoMap.h"
     "Source/Plugin/NonAraCaptureController.cpp" "Source/Plugin/NonAraCaptureController.h"
     "Source/Plugin/HostCompatibility.cpp" "Source/Plugin/HostCompatibility.h")
+
+if(PITCHNET_CONTROL_API)
+    list(APPEND PLUGIN_SOURCES
+        "Source/Control/ControlApi.cpp"
+        "Source/Control/ControlApi.h")
+    message(STATUS "PitchNet: Control API ENABLED (localhost JSON-RPC)")
+endif()
 
 target_sources(PitchNet PRIVATE
     Source/Main.cpp
