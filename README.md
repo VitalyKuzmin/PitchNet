@@ -17,6 +17,11 @@ PitchNet is a standalone app and audio plugin for editing pitch in a piano roll.
 
 The user manual is at **[sessionloops.github.io/PitchNet](https://sessionloops.github.io/PitchNet/)** (source in [`docs/manual`](docs/manual)); the **?** button in the app's toolbar opens it.
 
+## Cersoul Control API (Dev)
+
+Localhost note control for agents: see [`docs/CONTROL-API.md`](docs/CONTROL-API.md).  
+Branch `feature/control-api` on fork [VitalyKuzmin/PitchNet](https://github.com/VitalyKuzmin/PitchNet). Build with `cmake --preset pitchnet-dev`.
+
 ## Features
 
 ### Vocals
